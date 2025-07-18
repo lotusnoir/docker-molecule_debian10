@@ -5,6 +5,8 @@ ENV container=docker
 ENV LC_ALL=C
 ARG DEBIAN_FRONTEND=noninteractive
 
+RUN sed -i 's|http://deb.debian.org|http://archive.debian.org|g' /etc/apt/sources.list
+RUN sed -i 's|http://security.debian.org|http://archive.debian.org/security|g' /etc/apt/sources.list
 RUN apt-get update && apt-get -y upgrade \
     && apt-get install -y --no-install-recommends git locales systemd systemd-sysv sudo python3 python3-apt python3-pip python3-setuptools net-tools procps wget ca-certificates curl vim \
     && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* /usr/share/doc /usr/share/man \
@@ -21,7 +23,7 @@ ENV LANGUAGE=en_US:en
 RUN python3 -m pip install --no-cache-dir --upgrade pip \
     && python3 -m pip install --no-cache-dir ansible cryptography jmespath
 
-RUN wget -q -O /usr/local/bin/goss https://github.com/aelsabbahy/goss/releases/download/v0.4.8/goss-linux-amd64 && chmod +x /usr/local/bin/goss
+RUN wget -q -O /usr/local/bin/goss https://github.com/aelsabbahy/goss/releases/download/v0.4.9/goss-linux-amd64 && chmod +x /usr/local/bin/goss
 
 RUN rm -f /lib/systemd/system/multi-user.target.wants/* \
     /etc/systemd/system/*.wants/* \
