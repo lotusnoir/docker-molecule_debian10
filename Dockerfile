@@ -1,16 +1,23 @@
-FROM debian:10
+FROM debian:10.10
 LABEL maintainer="lotusnoir"
 
-ENV container=docker
-ENV LC_ALL=C
-ARG DEBIAN_FRONTEND=noninteractive
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-RUN sed -i 's|http://deb.debian.org|http://archive.debian.org|g' /etc/apt/sources.list
-RUN sed -i 's|http://security.debian.org|http://archive.debian.org/security|g' /etc/apt/sources.list
+ENV container=docker
+ENV DEBIAN_FRONTEND=noninteractive
+STOPSIGNAL SIGRTMIN+3
+
+# Buster is EOL: use the archive, and disable Valid-Until checks
+# since archived Release files are necessarily stale.
+RUN sed -i 's|http://deb.debian.org|http://archive.debian.org|g; s|http://security.debian.org|http://archive.debian.org|g' /etc/apt/sources.list \
+    && echo 'Acquire::Check-Valid-Until "false";' > /etc/apt/apt.conf.d/99no-check-valid-until
+
 RUN apt-get update && apt-get -y upgrade \
-    && apt-get install -y --no-install-recommends git locales systemd systemd-sysv sudo python3 python3-apt python3-pip python3-setuptools net-tools procps wget ca-certificates curl vim \
-    && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* /usr/share/doc /usr/share/man \
-    && apt-get clean
+    && apt-get install -y --no-install-recommends \
+        git locales systemd systemd-sysv sudo python3 python3-apt python3-pip python3-setuptools \
+        iproute2 net-tools procps wget ca-certificates curl vim \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* /usr/share/doc /usr/share/man
 
 RUN sed -i -e 's/# en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen && \
     dpkg-reconfigure --frontend=noninteractive locales && \
@@ -20,10 +27,16 @@ ENV LANG=en_US.UTF-8
 ENV LC_ALL=en_US.UTF-8
 ENV LANGUAGE=en_US:en
 
-RUN python3 -m pip install --no-cache-dir --upgrade pip \
+RUN python3 -m pip install --no-cache-dir --ignore-installed --upgrade pip \
     && python3 -m pip install --no-cache-dir ansible cryptography jmespath
 
-RUN wget -q -O /usr/local/bin/goss https://github.com/aelsabbahy/goss/releases/download/v0.4.9/goss-linux-amd64 && chmod +x /usr/local/bin/goss
+# Pin goss version + verify checksum (update both when bumping version)
+ENV GOSS_VERSION=0.4.9
+ENV GOSS_SHA256="87dd36cfa1b8b50554e6e2ca29168272e26755b19ba5438341f7c66b36decc19"
+RUN wget -q -O /usr/local/bin/goss \
+        https://github.com/aelsabbahy/goss/releases/download/v${GOSS_VERSION}/goss-linux-amd64 \
+    && echo "${GOSS_SHA256}  /usr/local/bin/goss" | sha256sum -c - \
+    && chmod +x /usr/local/bin/goss
 
 RUN rm -f /lib/systemd/system/multi-user.target.wants/* \
     /etc/systemd/system/*.wants/* \
